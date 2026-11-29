@@ -1112,3 +1112,162 @@ if ("serviceWorker" in navigator) {
     console.error("Service worker registration failed.", error);
   });
 }
+
+
+// =====================================
+// ADDITIONAL FEATURES (merged from features.js)
+// =====================================
+
+/* Budget-To-Do feature pack: spending alerts/history, income sources, and advanced task tools. */
+(function () {
+  const $ = (id) => document.getElementById(id);
+  const read = (key, fallback) => {
+    try { const value = JSON.parse(localStorage.getItem(key)); return value == null ? fallback : value; }
+    catch (_) { return fallback; }
+  };
+  const write = (key, value) => { try { localStorage.setItem(key, JSON.stringify(value)); } catch (e) { console.error(e); } };
+  const money = (n) => formatPeso(Number(n) || 0);
+  let limitHistory = read("spendingLimitHistory", []);
+  let editingTask = null;
+
+  function recordLimitHistory() {
+    limitHistory.unshift({ savedAt: new Date().toISOString(), limits: { ...spendingLimits } });
+    limitHistory = limitHistory.slice(0, 36);
+    write("spendingLimitHistory", limitHistory);
+    drawLimitHistory();
+  }
+
+  // Keep the original budget rendering and add alerts, history, and income-source labels.
+  const oldDrawBudget = drawBudget;
+  drawBudget = function () {
+    oldDrawBudget();
+    drawSpendingAlerts();
+    drawLimitHistory();
+    const list = $("budgetList");
+    if (list) Array.from(list.children).forEach((li) => {
+      const text = li.querySelector(".grow small");
+      if (!text) return;
+      const entry = budgetEntries.find((e) => e.desc && text.textContent.includes(e.desc));
+      if (entry && entry.type === "income" && entry.incomeSource) text.textContent += " · Source: " + entry.incomeSource;
+    });
+  };
+
+  // Spending alerts are warnings; they do not block entries.
+  function drawSpendingAlerts() {
+    const box = $("spendingAlerts");
+    if (!box) return;
+    box.textContent = "";
+    const alerts = [];
+    ["day", "week", "month", "year"].forEach((period) => {
+      const limit = Number(spendingLimits[period] || 0);
+      if (!limit) return;
+      const spent = periodEntries(period).filter((e) => e.type === "expense")
+        .reduce((sum, e) => sum + Number(e.amount || 0), 0);
+      const pct = spent / limit * 100;
+      if (pct >= 80) alerts.push({
+        title: ({day:"Daily",week:"Weekly",month:"Monthly",year:"Yearly"})[period] + " limit",
+        pct, spent, limit
+      });
+    });
+    alerts.forEach((a) => {
+      const p = document.createElement("p");
+      p.className = "spending-alert" + (a.pct >= 100 ? " danger" : " warning");
+      p.textContent = (a.pct >= 100 ? "Limit reached/exceeded: " : "Approaching limit: ") +
+        a.title + " — " + Math.round(a.pct) + "% used (" + money(a.spent) + " / " + money(a.limit) + ").";
+      box.appendChild(p);
+    });
+  }
+
+  function drawLimitHistory() {
+    const box = $("limitHistoryList");
+    if (!box) return;
+    box.textContent = "";
+    if (!limitHistory.length) {
+      box.appendChild(createEmptyRow("No saved limit changes yet."));
+      return;
+    }
+    limitHistory.forEach((record) => {
+      const p = document.createElement("p");
+      p.className = "history-record";
+      p.textContent = new Date(record.savedAt).toLocaleString("en-PH") + " · " +
+        ["day","week","month","year"].map((k) =>
+          k + ": " + (record.limits[k] ? money(record.limits[k]) : "No limit")
+        ).join(" | ");
+      box.appendChild(p);
+    });
+  }
+
+  $("limitForm").addEventListener("submit", () => recordLimitHistory());
+  // The app's overall spending limits remain advisory rather than blocking.
+  canAddExpense = function () { return ""; };
+
+  // Income source: persist selection with each income transaction.
+  $("budgetForm").addEventListener("submit", (e) => {
+    e.preventDefault(); e.stopImmediatePropagation();
+    const description = $("desc").value.trim(), amount = Math.round(Number($("amount").value) * 100) / 100, type = $("type").value, category = $("category").value;
+    const msg = $("budgetMsg");
+    if (!description || !Number.isFinite(amount) || amount <= 0) { msg.textContent = "Enter a description and an amount greater than 0."; return; }
+    const base = editingEntry ? budgetEntries.filter((x) => x !== editingEntry) : budgetEntries;
+    if (type === "expense" && amount > totalsFor(base).balance) { msg.textContent = "Not enough balance for this expense."; return; }
+    msg.textContent = "";
+    if (editingEntry) { Object.assign(editingEntry, { desc: description, amount, type, category, incomeSource: type === "income" ? $("incomeSource").value : "" }); cancelEdit(); }
+    else { const now = new Date(); budgetEntries.unshift({ desc: description, amount, type, category, incomeSource: type === "income" ? $("incomeSource").value : "", date: now.toLocaleDateString("en-PH", {month:"short",day:"numeric",year:"numeric"}), dateISO: getTodayString() }); $("budgetForm").reset(); }
+    write("budget", budgetEntries); drawBudget();
+  }, true);
+
+  // Advanced to-do list, including editing, priority, category and progress.
+  todoTasks = todoTasks.map((t) => ({ ...t, priority: ["low","medium","high"].includes(t.priority) ? t.priority : "medium", category: t.category || "School" }));
+  function isOverdue(t) { return !t.done && isValidISODate(t.dueDate) && t.dueDate < getTodayString(); }
+  function taskNode(task) {
+    const li = document.createElement("li"); const info = getDueInfo(task); li.className = (task.done ? "done " : "") + info.style + " priority-" + task.priority;
+    const check = document.createElement("input"); check.type = "checkbox"; check.checked = task.done; check.setAttribute("aria-label", "Mark task complete"); check.addEventListener("change", () => { task.done = check.checked; write("tasks", todoTasks); drawTodo(); });
+    const content = document.createElement("div"); content.className = "grow"; content.textContent = task.text;
+    const meta = document.createElement("small"); meta.textContent = info.text + " · " + task.category + " · " + task.priority.toUpperCase() + " priority"; content.appendChild(meta);
+    const edit = document.createElement("button"); edit.type = "button"; edit.className = "small-action"; edit.textContent = "Edit"; edit.addEventListener("click", () => { editingTask = task; $("task").value = task.text; $("dueDate").min = ""; $("dueDate").value = task.dueDate; $("taskPriority").value = task.priority; $("taskCategory").value = task.category; $("todoSubmit").textContent = "Save task"; $("cancelTaskEdit").hidden = false; $("task").focus(); });
+    const del = document.createElement("button"); del.type = "button"; del.className = "del"; del.textContent = "✕"; del.setAttribute("aria-label", "Delete task"); del.addEventListener("click", () => { if (!confirm("Delete this task?")) return; todoTasks = todoTasks.filter((x) => x !== task); write("tasks", todoTasks); drawTodo(); });
+    li.append(check, content, edit, del); return li;
+  }
+  drawTodo = function () {
+    const overdueList = $("overdueTaskList"), list = $("todoList"); overdueList.textContent = ""; list.textContent = "";
+    overdueList.closest(".card").hidden = currentFilter === "overdue";
+    const overdue = todoTasks.filter(isOverdue).sort((a,b) => a.dueDate.localeCompare(b.dueDate));
+    const normal = todoTasks.filter((t) => !isOverdue(t));
+    overdue.forEach((t) => overdueList.appendChild(taskNode(t)));
+    if (!overdue.length) overdueList.appendChild(createEmptyRow("No overdue tasks. Great work!"));
+    let shown = todoTasks;
+    if (currentFilter === "done") shown = todoTasks.filter((t) => t.done);
+    else if (currentFilter === "active") shown = todoTasks.filter((t) => !t.done && !isOverdue(t));
+    else if (currentFilter === "overdue") shown = overdue;
+    else if (currentFilter === "upcoming") shown = normal.filter((t) => !t.done);
+    else shown = normal;
+    shown = [...shown].sort((a,b) => ({high:0,medium:1,low:2}[a.priority] - {high:0,medium:1,low:2}[b.priority]) || (a.dueDate || "9999").localeCompare(b.dueDate || "9999"));
+    shown.forEach((t) => list.appendChild(taskNode(t)));
+    if (!shown.length) list.appendChild(createEmptyRow("No tasks in this view."));
+    const done = todoTasks.filter((t) => t.done).length, pending = todoTasks.length - done, total = todoTasks.length;
+    $("todoCount").textContent = pending + (pending === 1 ? " task left" : " tasks left");
+    const progress = $("taskProgress"); progress.textContent = "";
+    const summary = document.createElement("p"); summary.textContent = done + " completed · " + pending + " pending · " + overdue.length + " overdue";
+    const track = document.createElement("div"); track.className = "limit-progress-track"; const bar = document.createElement("div"); bar.className = "limit-progress"; bar.style.width = (total ? done / total * 100 : 0) + "%"; track.appendChild(bar); progress.append(summary, track);
+    updateReminderBox();
+    $("filters").querySelectorAll("button").forEach((b) => b.setAttribute("aria-pressed", String(b.dataset.f === currentFilter)));
+  };
+  $("todoForm").addEventListener("submit", (e) => {
+    e.preventDefault(); e.stopImmediatePropagation();
+    const text = $("task").value.trim(), dueDate = $("dueDate").value, msg = $("todoMsg");
+    if (!text) { msg.textContent = "Type a task first."; return; }
+    if (!dueDate || !isValidISODate(dueDate)) { msg.textContent = "Choose a valid due date."; return; }
+    const values = { text, dueDate, priority: $("taskPriority").value, category: $("taskCategory").value };
+    if (editingTask) { Object.assign(editingTask, values); editingTask = null; }
+    else todoTasks.push({ ...values, done: false });
+    sortTasksByDueDate(); write("tasks", todoTasks); $("todoForm").reset(); updateDateLimit(); $("todoSubmit").textContent = "Add task"; $("cancelTaskEdit").hidden = true; msg.textContent = ""; drawTodo();
+  }, true);
+  $("cancelTaskEdit").addEventListener("click", () => { editingTask = null; $("todoForm").reset(); updateDateLimit(); $("todoSubmit").textContent = "Add task"; $("cancelTaskEdit").hidden = true; $("todoMsg").textContent = ""; });
+
+  // Initial redraw after extending the original application.
+  drawBudget(); drawTodo();
+
+
+  // Initial redraw after extending the original application.
+  drawBudget();
+  drawTodo();
+})();
