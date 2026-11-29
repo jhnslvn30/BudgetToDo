@@ -426,3 +426,26 @@ li.soon small {
   .filters button { flex: 1 1 auto; }
   .app-header .tabs { width: 100%; }
 }
+
+
+/* ===== Dark / Light theme toggle ===== */
+.theme-toggle {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+  margin: 0 auto 16px;
+  padding: 8px 13px;
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  background: var(--surface);
+  color: var(--ink);
+  font: inherit;
+  font-size: .88rem;
+  font-weight: 600;
+  cursor: pointer;
+  transition: background .2s ease, color .2s ease, border-color .2s ease;
+}
+.theme-toggle:hover {
+  border-color: var(--muted);
+}
