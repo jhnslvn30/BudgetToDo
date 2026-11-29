@@ -362,120 +362,67 @@ li.soon small {
   height: 240px;
 }
 
-
-/* ===== Desktop refinement: centered header and balanced work areas ===== */
-.app-header {
-  text-align: center;
-  margin-bottom: 22px;
-}
-.app-header h1 {
-  margin-bottom: 5px;
-}
-.tagline {
-  margin: 0 0 18px;
-  color: var(--muted);
-}
-.app-header .tabs {
-  width: min(100%, 760px);
-  margin: 0 auto 16px;
-}
-.app-header .tabs button {
-  padding: 13px 18px;
-}
-.entry-workspace,
-.analytics-workspace {
-  display: grid;
-  grid-template-columns: minmax(280px, 0.88fr) minmax(0, 1.5fr);
-  gap: 20px;
-  align-items: start;
-}
-.entry-form-column,
-.entries-column {
-  min-width: 0;
-}
-.entry-form-column #budgetForm {
-  position: sticky;
-  top: 18px;
-}
-.entries-column .entries-tools {
-  margin-bottom: 12px;
-}
-.entries-column .entries-heading {
-  display: flex;
-  align-items: end;
-  justify-content: space-between;
-  gap: 16px;
-  margin-bottom: 10px;
-}
-.entries-column .entries-heading h2 {
-  margin: 0;
-}
-.entries-column .filter-control {
-  display: grid;
-  gap: 4px;
-  min-width: min(220px, 48%);
-  color: var(--muted);
-  font-size: .85rem;
-}
-.entries-column > .card {
-  min-height: 110px;
-}
-.analytics-workspace {
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  margin-top: 24px;
-}
-.analytics-workspace > section {
-  min-width: 0;
-  margin-bottom: 0;
-}
-.history-panel {
-  margin-top: 22px;
-}
+/* ===== Feature additions + responsive desktop layout ===== */
+.app-header { text-align: center; margin-bottom: 22px; }
+.app-header h1 { margin-bottom: 4px; }
+.tagline { color: var(--muted); margin: 0 0 18px; }
+.app-header .tabs { max-width: 720px; margin: 0 auto 16px; }
+.feature-label { display: grid; gap: 6px; color: var(--muted); font-size: .88rem; }
+.feature-divider { border: 0; border-top: 1px solid var(--line); margin: 18px 0; }
+.feature-form { margin: 10px 0 14px; }
+.feature-grid { display: grid; gap: 18px; margin: 20px 0; }
+.feature-grid > .card { min-width: 0; }
+.muted-note { color: var(--muted); font-size: .86rem; margin: 4px 0 12px; }
+.limit-overview { display: grid; gap: 10px; margin-top: 14px; }
+.limit-item { display: grid; gap: 7px; padding: 12px; border: 1px solid var(--line); border-radius: 11px; margin: 8px 0; }
+.limit-item > span { color: var(--muted); font-size: .86rem; }
+.limit-progress-track { height: 9px; background: var(--line); border-radius: 99px; overflow: hidden; }
+.limit-progress { height: 100%; width: 0; background: var(--in); border-radius: inherit; transition: width .2s ease; }
+.limit-progress.warning { background: var(--warn, #b45309); }
+.limit-progress.danger { background: var(--out); }
+.secondary-action, .small-action { border: 1px solid var(--line); border-radius: 9px; background: transparent; color: var(--ink); padding: 7px 10px; font: inherit; cursor: pointer; }
+.spending-alert { padding: 10px 12px; border-radius: 10px; margin: 8px 0; font-size: .88rem; }
+.spending-alert.warning { color: var(--warn, #b45309); background: var(--warn-bg, #fdf0d5); }
+.spending-alert.danger { color: var(--out); background: var(--out-bg); }
+.history-record { border-bottom: 1px solid var(--line); padding: 8px 0; color: var(--muted); font-size: .82rem; overflow-wrap: anywhere; }
+.task-progress-card { margin: 16px 0; }
+.priority-high .grow small { color: var(--out); font-weight: 700; }
+.priority-medium .grow small { color: var(--warn, #b45309); }
+.priority-low .grow small { color: var(--muted); }
+#overdueTaskList:empty, #todoList:empty { min-height: 0; }
+#type[value="expense"] ~ #incomeSource { opacity: .7; }
 @media (min-width: 900px) {
-  .wrap {
-    width: min(100% - 48px, 1440px);
-    max-width: 1440px;
-    padding: 30px 0 56px;
-  }
-  .summary {
-    grid-template-columns: 1.25fr 1fr 1fr;
-  }
-  .balance {
-    grid-column: auto;
-  }
-  #budget > .card[aria-labelledby="expenseSummaryHeading"],
-  #budget > .budget-limit-card {
-    display: inline-block;
-    vertical-align: top;
-    width: calc(50% - 10px);
-    min-height: 100%;
-  }
-  #budget > .card[aria-labelledby="expenseSummaryHeading"] {
-    margin-right: 16px;
-  }
+  .wrap { max-width: 1440px; padding: 30px 30px 56px; }
+  .summary { grid-template-columns: 1.4fr 1fr 1fr; }
+  .balance { grid-column: auto; }
+  #budget { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 20px; align-items: start; }
+  #budget > .summary, #budget > .budget-limit-card, #budget > .feature-grid,
+  #budget > .analytics-panel, #budget > .report-panel, #budget > .history-panel { grid-column: 1 / -1; }
+  #budget > #budgetForm { grid-column: 1; }
+  #budget > .entries-tools, #budget > .entries-heading, #budget > .card:has(#budgetList), #budget > .foot { grid-column: 2; }
+  #budget > .entries-tools { grid-row: 3; }
+  #budget > .entries-heading { grid-row: 4; }
+  #budget > .card:has(#budgetList) { grid-row: 5; }
+  #budget > .foot { grid-row: 6; }
+  #budget > #budgetForm { grid-row: 3 / span 4; }
+  .feature-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  #todo { display: grid; grid-template-columns: minmax(280px, .8fr) minmax(0, 1.4fr); gap: 18px; align-items: start; }
+  #todo > form, #todo > .task-progress-card { grid-column: 1; }
+  #todo > .filters, #todo > .card, #todo > .foot { grid-column: 2; }
+  #todo > .filters { grid-row: 1; }
+  #todo > .card:nth-of-type(2) { grid-row: 2; }
+  #todo > .card:nth-of-type(3) { grid-row: 3; }
+  #todo > .foot { grid-row: 4; }
 }
 @media (max-width: 899px) {
-  .entry-workspace,
-  .analytics-workspace {
-    grid-template-columns: 1fr;
-    gap: 14px;
-  }
-  .entry-form-column #budgetForm {
-    position: static;
-  }
-  .app-header .tabs {
-    width: 100%;
-  }
+  .wrap { max-width: 700px; }
+  #budget, #todo { display: block; }
 }
 @media (max-width: 560px) {
-  .app-header h1 {
-    font-size: 1.5rem;
-  }
-  .entries-column .entries-heading {
-    align-items: stretch;
-    flex-direction: column;
-  }
-  .entries-column .filter-control {
-    min-width: 100%;
-  }
+  .wrap { padding: 18px 12px 36px; }
+  .row { flex-wrap: wrap; }
+  .row > * { min-width: 0; }
+  .filters { flex-wrap: wrap; }
+  .filters button { flex: 1 1 auto; }
+  .app-header .tabs { width: 100%; }
 }
