@@ -25,9 +25,9 @@
   <body>
     <div class="wrap">
       <header class="app-header">
-        <h1>Budget & To-Do</h1>
-        <p class="tagline">"Track what you spend. Finish what you start."</p>
-        <div class="tabs" role="tablist">
+        <h1>Budget &amp; To-Do</h1>
+        <p class="tagline">Track what you spend. Finish what you start.</p>
+      <div class="tabs" role="tablist">
         <button
           role="tab"
           id="tab-budget"
@@ -44,7 +44,7 @@
         >
           To-do
         </button>
-        </div>
+      </div>
       </header>
       <button
         id="reminderBox"
@@ -100,10 +100,30 @@
             <p class="msg" id="limitMsg" role="status"></p>
           </form>
           <div id="limitOverview" class="limit-overview"></div>
+          <hr class="feature-divider">
+          <h3>Category spending limits</h3>
+          <form id="categoryLimitForm" class="feature-form">
+            <select id="limitCategorySelect" aria-label="Category for spending limit"></select>
+            <input id="categoryLimitAmount" type="number" min="0.01" step="0.01" placeholder="Category limit (₱)" required>
+            <select id="categoryLimitPeriod" aria-label="Limit period">
+              <option value="month">Monthly</option><option value="week">Weekly</option><option value="day">Daily</option><option value="year">Yearly</option>
+            </select>
+            <button class="primary" type="submit">Save category limit</button>
+            <p class="msg" id="categoryLimitMsg" role="status"></p>
+          </form>
+          <button class="secondary-action" id="addCategoryButton" type="button">+ Add Category</button>
+          <form id="addCategoryForm" class="feature-form" hidden>
+            <input id="newCategoryName" maxlength="30" placeholder="New category name" required>
+            <button class="primary" type="submit">Add category</button>
+          </form>
+          <div id="categoryLimitOverview" class="limit-overview"></div>
+          <details class="history-panel">
+            <summary>Spending limit history</summary>
+            <div id="limitHistoryList"></div>
+          </details>
+          <div id="spendingAlerts" aria-live="polite"></div>
         </section>
 
-        <div class="entry-workspace">
-          <div class="entry-form-column">
         <form class="card" id="budgetForm">
           <input
             id="desc"
@@ -125,6 +145,12 @@
               <option value="income">Income</option>
             </select>
           </div>
+          <label class="feature-label">Income source (for income entries)
+            <select id="incomeSource">
+              <option>Allowance</option><option>Salary</option><option>Freelance</option>
+              <option>Business</option><option>Gift</option><option>Other</option>
+            </select>
+          </label>
           <select id="category" aria-label="Expense category">
             <option>Food</option><option>Transportation</option><option>School</option>
             <option>Bills</option><option>Shopping</option><option>Health</option>
@@ -135,8 +161,6 @@
           <p class="msg" id="budgetMsg" role="alert"></p>
         </form>
 
-          </div>
-          <div class="entries-column">
         <div class="entries-tools">
           <input id="entrySearch" type="search" placeholder="Search description or category..." aria-label="Search entries">
         </div>
@@ -160,10 +184,33 @@
             Clear all entries
           </button>
         </div>
-          </div>
+
+        <div class="feature-grid">
+          <section class="card" aria-labelledby="savingsHeading">
+            <h2 id="savingsHeading">Savings Goal Tracker</h2>
+            <form id="savingsForm" class="feature-form">
+              <input id="savingsName" maxlength="50" placeholder="Goal name (e.g. New laptop)" required>
+              <div class="row"><input id="savingsTarget" type="number" min="0.01" step="0.01" placeholder="Target (₱)" required>
+              <input id="savingsSaved" type="number" min="0" step="0.01" placeholder="Already saved (₱)" value="0"></div>
+              <button class="primary" type="submit">Add savings goal</button>
+            </form>
+            <div id="savingsGoals"></div>
+          </section>
+          <section class="card" aria-labelledby="recurringHeading">
+            <h2 id="recurringHeading">Recurring Expenses</h2>
+            <p class="muted-note">Create reminders for regular bills. Add them to your expenses only when paid.</p>
+            <form id="recurringForm" class="feature-form">
+              <input id="recurringName" maxlength="60" placeholder="Expense name (e.g. Internet bill)" required>
+              <div class="row"><input id="recurringAmount" type="number" min="0.01" step="0.01" placeholder="Amount (₱)" required>
+              <select id="recurringFrequency"><option value="weekly">Weekly</option><option value="monthly" selected>Monthly</option><option value="yearly">Yearly</option></select></div>
+              <select id="recurringCategory"></select>
+              <label class="feature-label">Next due date <input id="recurringDate" type="date" required></label>
+              <button class="primary" type="submit">Add recurring expense</button>
+            </form>
+            <div id="recurringList"></div>
+          </section>
         </div>
 
-        <div class="analytics-workspace">
         <section class="card analytics-panel">
           <h2>Expense Charts</h2>
           <p class="muted-note">See how expenses are distributed by category for the selected month.</p>
@@ -178,7 +225,6 @@
           <div id="monthlyReport"></div>
           <button class="primary" id="printReport" type="button">Print monthly report</button>
         </section>
-        </div>
 
         <details class="history-panel">
           <summary>Deleted history <span id="deletedCount" class="history-count">0</span></summary>
@@ -204,17 +250,29 @@
               Due date
               <input id="dueDate" type="date" />
             </label>
-            <button class="primary" type="submit">Add task</button>
+            <button class="primary" id="todoSubmit" type="submit">Add task</button>
           </div>
+          <div class="row">
+            <select id="taskPriority" aria-label="Task priority"><option value="medium">Medium priority</option><option value="high">High priority</option><option value="low">Low priority</option></select>
+            <select id="taskCategory" aria-label="Task category"><option>School</option><option>Personal</option><option>Work</option><option>Health</option><option>Other</option></select>
+          </div>
+          <button class="link" id="cancelTaskEdit" type="button" hidden>Cancel edit</button>
           <p class="msg" id="todoMsg" role="alert"></p>
         </form>
 
+        <section class="card task-progress-card">
+          <h2>Task Progress</h2>
+          <div id="taskProgress"></div>
+        </section>
         <div class="filters" id="filters">
           <button aria-pressed="true" data-f="all">All</button>
           <button aria-pressed="false" data-f="active">To do</button>
           <button aria-pressed="false" data-f="done">Done</button>
+          <button aria-pressed="false" data-f="overdue">Overdue</button>
+          <button aria-pressed="false" data-f="upcoming">Upcoming</button>
         </div>
-        <div class="card"><ul id="todoList"></ul></div>
+        <div class="card"><h2>Overdue Tasks</h2><ul id="overdueTaskList"></ul></div>
+        <div class="card"><h2>Upcoming &amp; Other Tasks</h2><ul id="todoList"></ul></div>
         <div class="foot">
           <span id="todoCount"></span
           ><button class="link" onclick="clearDone()">
@@ -225,5 +283,6 @@
     </div>
 
     <script src="script.js"></script>
+    <script src="features.js"></script>
   </body>
 </html>
