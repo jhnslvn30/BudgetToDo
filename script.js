@@ -1263,6 +1263,44 @@ if ("serviceWorker" in navigator) {
   }, true);
   $("cancelTaskEdit").addEventListener("click", () => { editingTask = null; $("todoForm").reset(); updateDateLimit(); $("todoSubmit").textContent = "Add task"; $("cancelTaskEdit").hidden = true; $("todoMsg").textContent = ""; });
 
+  // Dark / light theme toggle. The selected theme is saved on this device.
+  const themeToggle = $("themeToggle");
+  const themeStorageKey = "budgetTodoTheme";
+
+  function getActiveTheme() {
+    const savedTheme = localStorage.getItem(themeStorageKey);
+    if (savedTheme === "light" || savedTheme === "dark") return savedTheme;
+    return window.matchMedia && window.matchMedia("(prefers-color-scheme: dark)").matches
+      ? "dark"
+      : "light";
+  }
+
+  function applyTheme(theme, saveChoice) {
+    document.documentElement.setAttribute("data-theme", theme);
+    if (saveChoice) {
+      try { localStorage.setItem(themeStorageKey, theme); } catch (error) {
+        console.warn("Could not save the selected theme.", error);
+      }
+    }
+
+    if (themeToggle) {
+      const nextTheme = theme === "dark" ? "light" : "dark";
+      themeToggle.textContent = theme === "dark" ? "☀️ Light mode" : "🌙 Dark mode";
+      themeToggle.setAttribute("aria-label", "Switch to " + nextTheme + " theme");
+      themeToggle.title = "Switch to " + nextTheme + " theme";
+    }
+
+    const themeColor = document.querySelector('meta[name="theme-color"]');
+    if (themeColor) themeColor.setAttribute("content", theme === "dark" ? "#0e1424" : "#eef1f6");
+  }
+
+  applyTheme(getActiveTheme(), false);
+  if (themeToggle) {
+    themeToggle.addEventListener("click", () => {
+      applyTheme(getActiveTheme() === "dark" ? "light" : "dark", true);
+    });
+  }
+
   // Initial redraw after extending the original application.
   drawBudget(); drawTodo();
 
