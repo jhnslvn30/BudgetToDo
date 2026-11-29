@@ -449,3 +449,76 @@ li.soon small {
 .theme-toggle:hover {
   border-color: var(--muted);
 }
+
+/* ===== Preserve the currently selected theme when printing ===== */
+@media print {
+  /* Ask the browser to retain theme backgrounds and text colors on paper/PDF. */
+  *,
+  *::before,
+  *::after {
+    -webkit-print-color-adjust: exact !important;
+    print-color-adjust: exact !important;
+  }
+
+  html,
+  body {
+    background: var(--bg) !important;
+    color: var(--ink) !important;
+  }
+
+  body,
+  .wrap,
+  #budget,
+  #todo {
+    background-color: var(--bg) !important;
+    color: var(--ink) !important;
+  }
+
+  .card,
+  .stat,
+  .tabs,
+  .limit-item,
+  .history-record,
+  .report-table,
+  .report-table th,
+  .report-table td {
+    background-color: var(--surface) !important;
+    color: var(--ink) !important;
+    border-color: var(--line) !important;
+  }
+
+  .balance,
+  .tabs button[aria-selected="true"],
+  .filters button[aria-pressed="true"],
+  .primary {
+    background-color: var(--accent) !important;
+    color: var(--accent-ink) !important;
+  }
+
+  input,
+  select {
+    background-color: var(--bg) !important;
+    color: var(--ink) !important;
+    border-color: var(--line) !important;
+  }
+
+  .in { color: var(--in) !important; }
+  .out { color: var(--out) !important; }
+  .muted-note,
+  .foot,
+  .grow small,
+  .empty { color: var(--muted) !important; }
+
+  .spending-alert.warning {
+    background-color: var(--warn-bg) !important;
+    color: var(--warn) !important;
+  }
+  .spending-alert.danger {
+    background-color: var(--out-bg) !important;
+    color: var(--out) !important;
+  }
+
+  .theme-toggle {
+    display: none !important;
+  }
+}
