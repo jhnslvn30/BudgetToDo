@@ -1380,8 +1380,10 @@ function loadPreloadedSampleData() {
   localStorage.setItem("spendingLimits", JSON.stringify(spendingLimits));
   localStorage.setItem(SAMPLE_MODE_KEY, "true");
 
-  // Start at the first sample date, unless the user is already simulating a date.
-  simulatedDateString = simulatedDateString || SAMPLE_START_DATE;
+  // Always start at the beginning of the sample range. Keeping a previously
+  // selected simulation date can make the loaded historical data look empty
+  // when that date falls outside the sample period.
+  simulatedDateString = SAMPLE_START_DATE;
   try {
     sessionStorage.setItem("budgetTodoSimulatedDate", simulatedDateString);
   } catch (error) {
