@@ -1192,6 +1192,234 @@ getElement("disableDateSimulation").addEventListener("click", () => {
   refreshForDateChange();
 });
 
+
+// =====================================
+// PRELOADED TEST DATA
+// =====================================
+// The sample dataset is stored in the app's normal localStorage keys so all
+// existing Budget-To-Do features can use it. A snapshot protects real data.
+const TEST_DATA_KEYS = ["budget", "tasks", "deletedBudget", "spendingLimits"];
+const TEST_BACKUP_KEY = "budgetTodoTestDataBackup";
+const TEST_MODE_KEY = "budgetTodoTestDataMode";
+
+function makeStudentTestDataset() {
+  const entries = [];
+  const taskList = [];
+  const deleted = [];
+  const start = new Date(2026, 11, 1);
+  const expenseItems = [
+    ["Breakfast and snack", "Food", 65],
+    ["Jeepney fare", "Transportation", 30],
+    ["Photocopy and printing", "School", 45],
+    ["Mobile data share", "Bills", 99],
+    ["Notebook and pen", "School", 85],
+    ["Personal care item", "Health", 75],
+    ["Milk tea with classmates", "Entertainment", 110],
+    ["Household contribution", "Other", 120],
+    ["Lunch", "Food", 95],
+    ["School project materials", "School", 135],
+    ["Load / data", "Bills", 50],
+    ["Ride home", "Transportation", 35],
+    ["Folder and bond paper", "School", 60],
+    ["Medicine / first-aid item", "Health", 80],
+    ["Small personal purchase", "Shopping", 125],
+    ["Weekend recreation", "Entertainment", 150]
+  ];
+
+  for (let i = 0; i < 90; i++) {
+    const day = new Date(start);
+    day.setDate(start.getDate() + i);
+    const iso = formatDateString(day);
+    const first = expenseItems[(i * 3) % expenseItems.length];
+    const second = expenseItems[(i * 3 + 5) % expenseItems.length];
+
+    entries.push({
+      desc: first[0], amount: first[2] + (i % 4) * 8,
+      type: "expense", category: first[1],
+      date: day.toLocaleDateString("en-PH", { month: "short", day: "numeric", year: "numeric" }),
+      dateISO: iso
+    });
+    entries.push({
+      desc: second[0], amount: second[2] + (i % 3) * 10,
+      type: "expense", category: second[1],
+      date: day.toLocaleDateString("en-PH", { month: "short", day: "numeric", year: "numeric" }),
+      dateISO: iso
+    });
+
+    if (i % 7 === 0) {
+      entries.push({
+        desc: "Weekly allowance", amount: 600, type: "income",
+        category: "Allowance", date: day.toLocaleDateString("en-PH", { month: "short", day: "numeric", year: "numeric" }),
+        dateISO: iso
+      });
+    }
+    if (day.getDate() === 1) {
+      entries.push({
+        desc: "Monthly scholarship support", amount: 1200, type: "income",
+        category: "Scholarship", date: day.toLocaleDateString("en-PH", { month: "short", day: "numeric", year: "numeric" }),
+        dateISO: iso
+      });
+    }
+    if (day.getDay() === 3) {
+      entries.push({
+        desc: "Tutoring help", amount: 350, type: "income",
+        category: "Tutoring", date: day.toLocaleDateString("en-PH", { month: "short", day: "numeric", year: "numeric" }),
+        dateISO: iso
+      });
+    }
+
+    // A few deliberately larger expenses help exercise alert/limit states.
+    const spikes = {
+      "2026-12-05": ["Group project materials", "School", 420],
+      "2026-12-15": ["School supplies restock", "School", 390],
+      "2026-12-24": ["Family contribution", "Other", 500],
+      "2027-01-08": ["Semester printing", "School", 450],
+      "2027-01-20": ["Replacement charger", "Shopping", 520],
+      "2027-02-10": ["Project materials", "School", 480],
+      "2027-02-25": ["Monthly school requirements", "School", 430]
+    };
+    if (spikes[iso]) {
+      const [desc, category, amount] = spikes[iso];
+      entries.push({
+        desc, amount, type: "expense", category,
+        date: day.toLocaleDateString("en-PH", { month: "short", day: "numeric", year: "numeric" }),
+        dateISO: iso
+      });
+    }
+
+    const taskNames = [
+      "Review Programming 1 notes", "Finish Mathematics activity",
+      "Read English lesson", "Prepare NSTP worksheet",
+      "Organize class files", "Review IT Fundamentals",
+      "Work on group project", "Practice JavaScript",
+      "Print school materials", "Study for short quiz",
+      "Update assignment checklist", "Prepare reporting notes",
+      "Complete laboratory activity", "Organize school notes"
+    ];
+    const due = new Date(day);
+    if (i % 11 === 3) due.setDate(due.getDate() - 2);
+    else if (i % 9 === 4) due.setDate(due.getDate() + 2);
+    taskList.push({
+      text: taskNames[i % taskNames.length] + " (" + iso + ")",
+      done: i % 5 === 0 || i % 5 === 1,
+      dueDate: formatDateString(due)
+    });
+  }
+
+  // Seed a few removed records so Deleted Entry History is testable immediately.
+  ["2026-12-02", "2027-01-12", "2027-02-14"].forEach((iso, index) => {
+    const d = makeDateFromString(iso);
+    deleted.push({
+      entry: {
+        desc: ["Old snack entry", "Old printing expense", "Old transport fare"][index],
+        amount: [55, 90, 35][index],
+        type: "expense",
+        category: ["Food", "School", "Transportation"][index],
+        date: d.toLocaleDateString("en-PH", { month: "short", day: "numeric", year: "numeric" }),
+        dateISO: iso
+      },
+      deletedAt: new Date().toISOString()
+    });
+  });
+
+  return {
+    budget: entries,
+    tasks: taskList,
+    deletedBudget: deleted,
+    spendingLimits: { day: 350, week: 1800, month: 6500, year: 80000 }
+  };
+}
+
+function isTestDataActive() {
+  return localStorage.getItem(TEST_MODE_KEY) === "true";
+}
+
+function updateTestDataControls() {
+  const status = getElement("testDataStatus");
+  const loadButton = getElement("loadTestData");
+  const restoreButton = getElement("restoreOriginalData");
+  if (!status || !loadButton || !restoreButton) return;
+
+  const active = isTestDataActive();
+  status.textContent = active
+    ? "90-day sample data is loaded. Your original browser data is backed up. Refreshing will keep this test dataset."
+    : "Sample data is not loaded. Your existing entries will be backed up before sample data is installed.";
+  loadButton.textContent = active ? "Reload sample data" : "Load 90-day sample data";
+  restoreButton.disabled = !active;
+}
+
+function loadStudentTestData() {
+  const alreadyActive = isTestDataActive();
+  if (!alreadyActive) {
+    const backup = {};
+    TEST_DATA_KEYS.forEach((key) => {
+      backup[key] = localStorage.getItem(key);
+    });
+    localStorage.setItem(TEST_BACKUP_KEY, JSON.stringify(backup));
+  }
+
+  const dataset = makeStudentTestDataset();
+  localStorage.setItem("budget", JSON.stringify(dataset.budget));
+  localStorage.setItem("tasks", JSON.stringify(dataset.tasks));
+  localStorage.setItem("deletedBudget", JSON.stringify(dataset.deletedBudget));
+  localStorage.setItem("spendingLimits", JSON.stringify(dataset.spendingLimits));
+  localStorage.setItem(TEST_MODE_KEY, "true");
+
+  // Start the simulated timeline at the first day of the sample dataset.
+  simulatedDateString = "2026-12-01";
+  try {
+    sessionStorage.setItem("budgetTodoSimulatedDate", simulatedDateString);
+  } catch (error) {
+    // The dataset remains usable even if session storage is unavailable.
+  }
+  window.location.reload();
+}
+
+function restoreOriginalData() {
+  if (!isTestDataActive()) return;
+  if (!confirm("Restore the data that was in this browser before sample data was loaded? Your changes to the sample dataset will be discarded.")) {
+    return;
+  }
+
+  let backup = null;
+  try {
+    backup = JSON.parse(localStorage.getItem(TEST_BACKUP_KEY) || "null");
+  } catch (error) {
+    backup = null;
+  }
+
+  if (!backup) {
+    alert("The original-data backup could not be found. Sample data has not been removed.");
+    return;
+  }
+
+  TEST_DATA_KEYS.forEach((key) => {
+    if (backup[key] === null || typeof backup[key] === "undefined") {
+      localStorage.removeItem(key);
+    } else {
+      localStorage.setItem(key, backup[key]);
+    }
+  });
+  localStorage.removeItem(TEST_BACKUP_KEY);
+  localStorage.removeItem(TEST_MODE_KEY);
+  try {
+    sessionStorage.removeItem("budgetTodoSimulatedDate");
+  } catch (error) {
+    // No action needed.
+  }
+  window.location.reload();
+}
+
+getElement("loadTestData").addEventListener("click", () => {
+  const message = isTestDataActive()
+    ? "Reload the original 90-day sample dataset? This will discard changes made to the current sample data."
+    : "Load the 90-day sample dataset? Your current browser data will be backed up and can be restored later.";
+  if (confirm(message)) loadStudentTestData();
+});
+
+getElement("restoreOriginalData").addEventListener("click", restoreOriginalData);
+
+
 // =====================================
 // STARTUP
 // =====================================
@@ -1205,6 +1433,7 @@ fillLimitInputs();
 const currentMonth = getTodayString().slice(0, 7);
 getElement("simulatedDateInput").value = simulatedDateString || getTodayString();
 updateDateSimulationStatus();
+updateTestDataControls();
 getElement("chartMonth").value = currentMonth;
 getElement("reportMonth").value = currentMonth;
 if (window.matchMedia("(max-width: 719px)").matches) {
