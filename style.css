@@ -980,18 +980,12 @@ li.soon small {
   margin: 0;
 }
 
-
-/* Preloaded sample-data controls */
-.testing-divider {
-  border: 0;
-  border-top: 1px solid var(--border, #d8dee8);
-  margin: 16px 0;
+.test-data-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
 }
-.testing-subtitle {
-  margin: 0 0 6px;
-  font-size: 1rem;
-}
-#restoreOriginalData:disabled {
-  opacity: 0.5;
-  cursor: not-allowed;
+.test-data-actions > * {
+  flex: 1;
+  min-width: 180px;
 }
