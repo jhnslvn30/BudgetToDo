@@ -1,4 +1,17 @@
+/* =====================================================
+   BUDGET & TO-DO  -  style.css (merged)
+   1. Theme colors
+   2. Base and page container
+   3. Tabs, cards, summary
+   4. Forms and controls
+   5. Lists and entries
+   6. To-do
+   7. Side panels, limits, chart, report
+   8. Screen sizes: tablet/desktop, landscape phone, small phone
+   9. Printing
+   ===================================================== */
 
+/* ---------- 1. Theme colors ---------- */
 :root {
   color-scheme: light;
   --bg: #eef1f6;
