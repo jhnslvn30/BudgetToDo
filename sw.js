@@ -1,4 +1,4 @@
-const CACHE = "budget-todo-v20";
+const CACHE = "budget-todo-v21";
 const FILES = [
   "./",
   "./index.html",
