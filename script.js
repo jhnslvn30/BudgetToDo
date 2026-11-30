@@ -54,7 +54,6 @@ let todoTasks = loadArray("tasks").map((task) => ({
 // GLOBAL VARIABLES
 // =====================================
 
-
 let deletedEntries = loadArray("deletedBudget");
 let spendingLimits = loadLimits();
 let currentFilter = "all";
@@ -90,8 +89,40 @@ function createEmptyRow(message) {
   return item;
 }
 
+// Date simulation is stored only for this browser tab session.
+// It changes app date calculations, not the device clock or saved entry dates.
+let simulatedDateString = (() => {
+  try {
+    const saved = sessionStorage.getItem("budgetTodoSimulatedDate");
+    return saved && isValidISODate(saved) ? saved : null;
+  } catch (error) {
+    return null;
+  }
+})();
+
+function getCurrentDate() {
+  return simulatedDateString
+    ? makeDateFromString(simulatedDateString)
+    : new Date();
+}
+
 function getTodayString() {
-  return formatDateString(new Date());
+  return formatDateString(getCurrentDate());
+}
+
+function updateDateSimulationStatus() {
+  const status = getElement("testingModeStatus");
+  if (!status) return;
+
+  status.textContent = simulatedDateString
+    ? "Testing mode is ON. The app is using " +
+      makeDateFromString(simulatedDateString).toLocaleDateString("en-PH", {
+        month: "long",
+        day: "numeric",
+        year: "numeric",
+      }) +
+      "."
+    : "Date simulation is off. The app is using your device's real date.";
 }
 
 function formatDateString(date) {
@@ -125,11 +156,12 @@ function showTab(tabName) {
   tabNames.forEach((name) => {
     const selected = name === tabName;
     getElement(name).hidden = !selected;
-    getElement("tab-" + name).setAttribute(
-      "aria-selected",
-      String(selected),
-    );
+    getElement("tab-" + name).setAttribute("aria-selected", String(selected));
   });
+
+  if (tabName === "budget") {
+    drawExpenseChart();
+  }
 
   try {
     history.replaceState(null, "", "#" + tabName);
@@ -154,7 +186,7 @@ function updateDateLimit() {
 
 function getDaysUntil(dateString) {
   const dueDate = makeDateFromString(dateString);
-  const now = new Date();
+  const now = getCurrentDate();
   const today = new Date(now.getFullYear(), now.getMonth(), now.getDate());
 
   return Math.round((dueDate - today) / (24 * 60 * 60 * 1000));
@@ -251,8 +283,7 @@ function updateReminderBox() {
   }
 
   reminderBox.textContent = "⚠ Reminder: " + messages.join(" · ");
-  reminderBox.className =
-    overdueCount > 0 ? "reminder" : "reminder soon";
+  reminderBox.className = overdueCount > 0 ? "reminder" : "reminder soon";
   reminderBox.hidden = false;
 }
 
@@ -399,19 +430,28 @@ function entryISO(entry) {
   return "";
 }
 
+function roundMoney(value) {
+  return Math.round(value * 100) / 100;
+}
+
 function totalsFor(entries) {
-  return entries.reduce(
+  const sums = entries.reduce(
     (totals, entry) => {
       const amount = Number(entry.amount) || 0;
 
       if (entry.type === "income") totals.income += amount;
       if (entry.type === "expense") totals.expenses += amount;
 
-      totals.balance = totals.income - totals.expenses;
       return totals;
     },
-    { income: 0, expenses: 0, balance: 0 },
+    { income: 0, expenses: 0 },
   );
+
+  return {
+    income: roundMoney(sums.income),
+    expenses: roundMoney(sums.expenses),
+    balance: roundMoney(sums.income - sums.expenses),
+  };
 }
 
 function calculateTotals() {
@@ -432,7 +472,7 @@ function inPeriod(entry, period) {
   if (!dateString) return false;
 
   const entryDate = makeDateFromString(dateString);
-  const today = new Date();
+  const today = getCurrentDate();
   const dateToday = new Date(
     today.getFullYear(),
     today.getMonth(),
@@ -486,6 +526,9 @@ function calculatePeriodExpenses(period) {
   } else if (period === "monthly") {
     start = new Date(today.getFullYear(), today.getMonth(), 1);
     end = new Date(today.getFullYear(), today.getMonth() + 1, 1);
+  } else if (period === "yearly") {
+    start = new Date(today.getFullYear(), 0, 1);
+    end = new Date(today.getFullYear() + 1, 0, 1);
   } else {
     return 0;
   }
@@ -496,11 +539,7 @@ function calculatePeriodExpenses(period) {
   return budgetEntries.reduce((total, entry) => {
     const date = entryISO(entry);
 
-    if (
-      entry.type === "expense" &&
-      date >= startString &&
-      date < endString
-    ) {
+    if (entry.type === "expense" && date >= startString && date < endString) {
       return total + (Number(entry.amount) || 0);
     }
 
@@ -514,14 +553,12 @@ function showSummaryPeriod(period) {
     calculatePeriodExpenses(period),
   );
 
-  document
-    .querySelectorAll("[data-summary-period]")
-    .forEach((button) => {
-      button.setAttribute(
-        "aria-pressed",
-        String(button.dataset.summaryPeriod === period),
-      );
-    });
+  document.querySelectorAll("[data-summary-period]").forEach((button) => {
+    button.setAttribute(
+      "aria-pressed",
+      String(button.dataset.summaryPeriod === period),
+    );
+  });
 }
 
 getElement("expenseSummaryFilters").addEventListener("click", (event) => {
@@ -586,8 +623,13 @@ function drawLimits() {
     track.appendChild(bar);
     card.append(title, detail, track);
     box.appendChild(card);
+  });
+}
 
-    getElement("limit-" + period).value = limit || "";
+function fillLimitInputs() {
+  ["day", "week", "month", "year"].forEach((period) => {
+    const limit = Number(spendingLimits[period]) || 0;
+    getElement("limit-" + period).value = limit > 0 ? limit : "";
   });
 }
 
@@ -598,8 +640,7 @@ getElement("limitForm").addEventListener("submit", (event) => {
     const value = getElement("limit-" + period).value.trim();
     const number = value === "" ? 0 : Number(value);
 
-    spendingLimits[period] =
-      Number.isFinite(number) && number > 0 ? number : 0;
+    spendingLimits[period] = Number.isFinite(number) && number > 0 ? number : 0;
   });
 
   try {
@@ -611,6 +652,7 @@ getElement("limitForm").addEventListener("submit", (event) => {
   }
 
   getElement("limitMsg").textContent = "Spending limits saved.";
+  fillLimitInputs();
   drawBudget();
 });
 
@@ -666,14 +708,23 @@ function drawDeletedHistory() {
     const amount = formatPeso(record.entry.amount);
     const category = record.entry.category || "Uncategorized";
     const deletedDate = new Date(record.deletedAt).toLocaleString();
-    meta.textContent =
-      category + " · " + amount + " · Deleted " + deletedDate;
+    meta.textContent = category + " · " + amount + " · Deleted " + deletedDate;
     info.appendChild(meta);
 
     const restoreButton = document.createElement("button");
     restoreButton.className = "small-action";
     restoreButton.textContent = "Restore";
     restoreButton.addEventListener("click", () => {
+      if (record.entry.type === "expense") {
+        const balanceInCentavos = Math.round(calculateTotals().balance * 100);
+        const amountInCentavos = Math.round(Number(record.entry.amount) * 100);
+
+        if (amountInCentavos > balanceInCentavos) {
+          alert("Not enough balance to restore this expense.");
+          return;
+        }
+      }
+
       budgetEntries.unshift(record.entry);
       deletedEntries = deletedEntries.filter((saved) => saved !== record);
       saveData("budget", budgetEntries);
@@ -739,15 +790,15 @@ function drawBudget() {
   const list = getElement("budgetList");
   list.textContent = "";
 
-if (visibleEntries.length === 0) {
-  list.appendChild(
-    createEmptyRow(
-      budgetEntries.length === 0
-        ? "No entries yet. Add your first income or expense above."
-        : "No matching entries.",
-    ),
-  );
-}
+  if (visibleEntries.length === 0) {
+    list.appendChild(
+      createEmptyRow(
+        budgetEntries.length === 0
+          ? "No entries yet. Add your first income or expense above."
+          : "No matching entries.",
+      ),
+    );
+  }
 
   visibleEntries.forEach((entry) => {
     const item = document.createElement("li");
@@ -789,6 +840,9 @@ if (visibleEntries.length === 0) {
         )
       ) {
         return;
+      }
+      if (entry === editingEntry) {
+        cancelEdit();
       }
 
       budgetEntries = budgetEntries.filter((saved) => saved !== entry);
@@ -834,6 +888,7 @@ function cancelEdit() {
 
 getElement("cancelEdit").addEventListener("click", cancelEdit);
 getElement("expensePeriod").addEventListener("change", drawBudget);
+getElement("chartPanel").addEventListener("toggle", drawExpenseChart);
 getElement("entrySearch").addEventListener("input", (event) => {
   entrySearchText = event.target.value.trim();
   drawBudget();
@@ -843,15 +898,13 @@ getElement("budgetForm").addEventListener("submit", (event) => {
   event.preventDefault();
 
   const description = getElement("desc").value.trim();
-  const amount =
-    Math.round(Number(getElement("amount").value) * 100) / 100;
+  const amount = Math.round(Number(getElement("amount").value) * 100) / 100;
   const type = getElement("type").value;
   const category = getElement("category").value;
   const message = getElement("budgetMsg");
 
   if (!description || !Number.isFinite(amount) || amount <= 0) {
-    message.textContent =
-      "Enter a description and an amount greater than 0.";
+    message.textContent = "Enter a description and an amount greater than 0.";
     return;
   }
 
@@ -860,8 +913,16 @@ getElement("budgetForm").addEventListener("submit", (event) => {
     : budgetEntries;
   const balanceWithoutEdited = totalsFor(entriesWithoutEdited).balance;
 
-  if (type === "expense" && amount > balanceWithoutEdited) {
-    message.textContent = "Not enough balance for this expense.";
+  const balanceInCentavos = Math.round(balanceWithoutEdited * 100);
+  const amountInCentavos = Math.round(amount * 100);
+
+  if (type === "expense" && amountInCentavos > balanceInCentavos) {
+    message.textContent =
+      "Not enough balance. You have " +
+      formatPeso(Math.max(0, balanceWithoutEdited)) +
+      " but this expense is " +
+      formatPeso(amount) +
+      ".";
     return;
   }
 
@@ -872,8 +933,15 @@ getElement("budgetForm").addEventListener("submit", (event) => {
     const exceeded = canAddExpense(amount, editingEntry, targetDate);
 
     if (exceeded) {
+      const periodNames = {
+        day: "daily",
+        week: "weekly",
+        month: "monthly",
+        year: "yearly",
+      };
+
       message.textContent =
-        "This entry exceeds your " + exceeded + " spending limit.";
+        "This entry exceeds your " + periodNames[exceeded] + " spending limit.";
       return;
     }
   }
@@ -884,14 +952,14 @@ getElement("budgetForm").addEventListener("submit", (event) => {
     Object.assign(editingEntry, { desc: description, amount, type, category });
     cancelEdit();
   } else {
-    const now = new Date();
+    const entryDate = getCurrentDate();
 
     budgetEntries.unshift({
       desc: description,
       amount,
       type,
       category,
-      date: now.toLocaleDateString("en-PH", {
+      date: entryDate.toLocaleDateString("en-PH", {
         month: "short",
         day: "numeric",
         year: "numeric",
@@ -909,19 +977,23 @@ getElement("budgetForm").addEventListener("submit", (event) => {
 function clearBudget() {
   if (budgetEntries.length === 0) return;
 
-if (
-  confirm(
-    "Move all " +
-      budgetEntries.length +
-      " entries to deleted history? You can restore them later.",
-  )
-) {
-  budgetEntries.forEach(addToDeleted);
-  budgetEntries = [];
-  saveData("budget", budgetEntries);
-  saveData("deletedBudget", deletedEntries);
-  drawBudget();
-}
+  if (
+    confirm(
+      "Move all " +
+        budgetEntries.length +
+        " entries to deleted history? You can restore them later.",
+    )
+  ) {
+    if (editingEntry) {
+      cancelEdit();
+    }
+
+    budgetEntries.forEach(addToDeleted);
+    budgetEntries = [];
+    saveData("budget", budgetEntries);
+    saveData("deletedBudget", deletedEntries);
+    drawBudget();
+  }
 }
 
 // =====================================
@@ -931,8 +1003,7 @@ if (
 function drawExpenseChart() {
   const canvas = getElement("expenseChart");
   const context = canvas.getContext("2d");
-  const month =
-    getElement("chartMonth").value || getTodayString().slice(0, 7);
+  const month = getElement("chartMonth").value || getTodayString().slice(0, 7);
   const totalsByCategory = {};
 
   budgetEntries
@@ -997,8 +1068,7 @@ function drawExpenseChart() {
 
     const label = document.createElement("span");
     label.textContent = name + ": " + formatPeso(value);
-    label.style.borderLeft =
-      "4px solid " + colors[index % colors.length];
+    label.style.borderLeft = "4px solid " + colors[index % colors.length];
     legend.appendChild(label);
   });
 
@@ -1009,8 +1079,7 @@ function drawExpenseChart() {
 }
 
 function drawMonthlyReport() {
-  const month =
-    getElement("reportMonth").value || getTodayString().slice(0, 7);
+  const month = getElement("reportMonth").value || getTodayString().slice(0, 7);
   const entries = budgetEntries.filter(
     (entry) => entryISO(entry).slice(0, 7) === month,
   );
@@ -1074,22 +1143,75 @@ function drawMonthlyReport() {
 getElement("chartMonth").addEventListener("change", drawExpenseChart);
 getElement("reportMonth").addEventListener("change", drawMonthlyReport);
 getElement("printReport").addEventListener("click", () => window.print());
+window.addEventListener("resize", () => {
+  if (!getElement("budget").hidden) {
+    drawExpenseChart();
+  }
+});
+
+// =====================================
+// DATE SIMULATION / TESTING MODE
+// =====================================
+
+function refreshForDateChange() {
+  const selectedMonth = getTodayString().slice(0, 7);
+  getElement("chartMonth").value = selectedMonth;
+  getElement("reportMonth").value = selectedMonth;
+  lastDrawnDate = getTodayString();
+  updateDateLimit();
+  drawBudget();
+  drawTodo();
+  updateDateSimulationStatus();
+}
+
+getElement("enableDateSimulation").addEventListener("click", () => {
+  const chosenDate = getElement("simulatedDateInput").value;
+
+  if (!isValidISODate(chosenDate)) {
+    getElement("testingModeStatus").textContent = "Choose a valid date first.";
+    return;
+  }
+
+  simulatedDateString = chosenDate;
+  try {
+    sessionStorage.setItem("budgetTodoSimulatedDate", chosenDate);
+  } catch (error) {
+    // Simulation still works for the current page if session storage is blocked.
+  }
+  refreshForDateChange();
+});
+
+getElement("disableDateSimulation").addEventListener("click", () => {
+  simulatedDateString = null;
+  try {
+    sessionStorage.removeItem("budgetTodoSimulatedDate");
+  } catch (error) {
+    // Restore the real date for the current page regardless.
+  }
+  getElement("simulatedDateInput").value = getTodayString();
+  refreshForDateChange();
+});
 
 // =====================================
 // STARTUP
 // =====================================
 
-getElement("clearHistoryButton").addEventListener(
-  "click",
-  clearDeletedHistory,
-);
+getElement("clearHistoryButton").addEventListener("click", clearDeletedHistory);
 
 sortTasksByDueDate();
 updateDateLimit();
+fillLimitInputs();
 
 const currentMonth = getTodayString().slice(0, 7);
+getElement("simulatedDateInput").value = simulatedDateString || getTodayString();
+updateDateSimulationStatus();
 getElement("chartMonth").value = currentMonth;
 getElement("reportMonth").value = currentMonth;
+if (window.matchMedia("(max-width: 719px)").matches) {
+  document.querySelectorAll("details.panel").forEach((panel) => {
+    panel.open = false;
+  });
+}
 
 drawBudget();
 drawTodo();
@@ -1100,10 +1222,16 @@ window.addEventListener("hashchange", () => {
   showTab(location.hash === "#todo" ? "todo" : "budget");
 });
 
+let lastDrawnDate = getTodayString();
 document.addEventListener("visibilitychange", () => {
   if (document.visibilityState === "visible") {
     updateDateLimit();
     drawTodo();
+
+    if (getTodayString() !== lastDrawnDate) {
+      lastDrawnDate = getTodayString();
+      drawBudget();
+    }
   }
 });
 
@@ -1112,200 +1240,3 @@ if ("serviceWorker" in navigator) {
     console.error("Service worker registration failed.", error);
   });
 }
-
-
-// =====================================
-// ADDITIONAL FEATURES (merged from features.js)
-// =====================================
-
-/* Budget-To-Do feature pack: spending alerts/history, income sources, and advanced task tools. */
-(function () {
-  const $ = (id) => document.getElementById(id);
-  const read = (key, fallback) => {
-    try { const value = JSON.parse(localStorage.getItem(key)); return value == null ? fallback : value; }
-    catch (_) { return fallback; }
-  };
-  const write = (key, value) => { try { localStorage.setItem(key, JSON.stringify(value)); } catch (e) { console.error(e); } };
-  const money = (n) => formatPeso(Number(n) || 0);
-  let limitHistory = read("spendingLimitHistory", []);
-  let editingTask = null;
-
-  function recordLimitHistory() {
-    limitHistory.unshift({ savedAt: new Date().toISOString(), limits: { ...spendingLimits } });
-    limitHistory = limitHistory.slice(0, 36);
-    write("spendingLimitHistory", limitHistory);
-    drawLimitHistory();
-  }
-
-  // Keep the original budget rendering and add alerts, history, and income-source labels.
-  const oldDrawBudget = drawBudget;
-  drawBudget = function () {
-    oldDrawBudget();
-    drawSpendingAlerts();
-    drawLimitHistory();
-    const list = $("budgetList");
-    if (list) Array.from(list.children).forEach((li) => {
-      const text = li.querySelector(".grow small");
-      if (!text) return;
-      const entry = budgetEntries.find((e) => e.desc && text.textContent.includes(e.desc));
-      if (entry && entry.type === "income" && entry.incomeSource) text.textContent += " · Source: " + entry.incomeSource;
-    });
-  };
-
-  // Spending alerts are warnings; they do not block entries.
-  function drawSpendingAlerts() {
-    const box = $("spendingAlerts");
-    if (!box) return;
-    box.textContent = "";
-    const alerts = [];
-    ["day", "week", "month", "year"].forEach((period) => {
-      const limit = Number(spendingLimits[period] || 0);
-      if (!limit) return;
-      const spent = periodEntries(period).filter((e) => e.type === "expense")
-        .reduce((sum, e) => sum + Number(e.amount || 0), 0);
-      const pct = spent / limit * 100;
-      if (pct >= 80) alerts.push({
-        title: ({day:"Daily",week:"Weekly",month:"Monthly",year:"Yearly"})[period] + " limit",
-        pct, spent, limit
-      });
-    });
-    alerts.forEach((a) => {
-      const p = document.createElement("p");
-      p.className = "spending-alert" + (a.pct >= 100 ? " danger" : " warning");
-      p.textContent = (a.pct >= 100 ? "Limit reached/exceeded: " : "Approaching limit: ") +
-        a.title + " — " + Math.round(a.pct) + "% used (" + money(a.spent) + " / " + money(a.limit) + ").";
-      box.appendChild(p);
-    });
-  }
-
-  function drawLimitHistory() {
-    const box = $("limitHistoryList");
-    if (!box) return;
-    box.textContent = "";
-    if (!limitHistory.length) {
-      box.appendChild(createEmptyRow("No saved limit changes yet."));
-      return;
-    }
-    limitHistory.forEach((record) => {
-      const p = document.createElement("p");
-      p.className = "history-record";
-      p.textContent = new Date(record.savedAt).toLocaleString("en-PH") + " · " +
-        ["day","week","month","year"].map((k) =>
-          k + ": " + (record.limits[k] ? money(record.limits[k]) : "No limit")
-        ).join(" | ");
-      box.appendChild(p);
-    });
-  }
-
-  $("limitForm").addEventListener("submit", () => recordLimitHistory());
-  // The app's overall spending limits remain advisory rather than blocking.
-  canAddExpense = function () { return ""; };
-
-  // Income source: persist selection with each income transaction.
-  $("budgetForm").addEventListener("submit", (e) => {
-    e.preventDefault(); e.stopImmediatePropagation();
-    const description = $("desc").value.trim(), amount = Math.round(Number($("amount").value) * 100) / 100, type = $("type").value, category = $("category").value;
-    const msg = $("budgetMsg");
-    if (!description || !Number.isFinite(amount) || amount <= 0) { msg.textContent = "Enter a description and an amount greater than 0."; return; }
-    const base = editingEntry ? budgetEntries.filter((x) => x !== editingEntry) : budgetEntries;
-    if (type === "expense" && amount > totalsFor(base).balance) { msg.textContent = "Not enough balance for this expense."; return; }
-    msg.textContent = "";
-    if (editingEntry) { Object.assign(editingEntry, { desc: description, amount, type, category, incomeSource: type === "income" ? $("incomeSource").value : "" }); cancelEdit(); }
-    else { const now = new Date(); budgetEntries.unshift({ desc: description, amount, type, category, incomeSource: type === "income" ? $("incomeSource").value : "", date: now.toLocaleDateString("en-PH", {month:"short",day:"numeric",year:"numeric"}), dateISO: getTodayString() }); $("budgetForm").reset(); }
-    write("budget", budgetEntries); drawBudget();
-  }, true);
-
-  // Advanced to-do list, including editing, priority, category and progress.
-  todoTasks = todoTasks.map((t) => ({ ...t, priority: ["low","medium","high"].includes(t.priority) ? t.priority : "medium", category: t.category || "School" }));
-  function isOverdue(t) { return !t.done && isValidISODate(t.dueDate) && t.dueDate < getTodayString(); }
-  function taskNode(task) {
-    const li = document.createElement("li"); const info = getDueInfo(task); li.className = (task.done ? "done " : "") + info.style + " priority-" + task.priority;
-    const check = document.createElement("input"); check.type = "checkbox"; check.checked = task.done; check.setAttribute("aria-label", "Mark task complete"); check.addEventListener("change", () => { task.done = check.checked; write("tasks", todoTasks); drawTodo(); });
-    const content = document.createElement("div"); content.className = "grow"; content.textContent = task.text;
-    const meta = document.createElement("small"); meta.textContent = info.text + " · " + task.category + " · " + task.priority.toUpperCase() + " priority"; content.appendChild(meta);
-    const edit = document.createElement("button"); edit.type = "button"; edit.className = "small-action"; edit.textContent = "Edit"; edit.addEventListener("click", () => { editingTask = task; $("task").value = task.text; $("dueDate").min = ""; $("dueDate").value = task.dueDate; $("taskPriority").value = task.priority; $("taskCategory").value = task.category; $("todoSubmit").textContent = "Save task"; $("cancelTaskEdit").hidden = false; $("task").focus(); });
-    const del = document.createElement("button"); del.type = "button"; del.className = "del"; del.textContent = "✕"; del.setAttribute("aria-label", "Delete task"); del.addEventListener("click", () => { if (!confirm("Delete this task?")) return; todoTasks = todoTasks.filter((x) => x !== task); write("tasks", todoTasks); drawTodo(); });
-    li.append(check, content, edit, del); return li;
-  }
-  drawTodo = function () {
-    const overdueList = $("overdueTaskList"), list = $("todoList"); overdueList.textContent = ""; list.textContent = "";
-    overdueList.closest(".card").hidden = currentFilter === "overdue";
-    const overdue = todoTasks.filter(isOverdue).sort((a,b) => a.dueDate.localeCompare(b.dueDate));
-    const normal = todoTasks.filter((t) => !isOverdue(t));
-    overdue.forEach((t) => overdueList.appendChild(taskNode(t)));
-    if (!overdue.length) overdueList.appendChild(createEmptyRow("No overdue tasks. Great work!"));
-    let shown = todoTasks;
-    if (currentFilter === "done") shown = todoTasks.filter((t) => t.done);
-    else if (currentFilter === "active") shown = todoTasks.filter((t) => !t.done && !isOverdue(t));
-    else if (currentFilter === "overdue") shown = overdue;
-    else if (currentFilter === "upcoming") shown = normal.filter((t) => !t.done);
-    else shown = normal;
-    shown = [...shown].sort((a,b) => ({high:0,medium:1,low:2}[a.priority] - {high:0,medium:1,low:2}[b.priority]) || (a.dueDate || "9999").localeCompare(b.dueDate || "9999"));
-    shown.forEach((t) => list.appendChild(taskNode(t)));
-    if (!shown.length) list.appendChild(createEmptyRow("No tasks in this view."));
-    const done = todoTasks.filter((t) => t.done).length, pending = todoTasks.length - done, total = todoTasks.length;
-    $("todoCount").textContent = pending + (pending === 1 ? " task left" : " tasks left");
-    const progress = $("taskProgress"); progress.textContent = "";
-    const summary = document.createElement("p"); summary.textContent = done + " completed · " + pending + " pending · " + overdue.length + " overdue";
-    const track = document.createElement("div"); track.className = "limit-progress-track"; const bar = document.createElement("div"); bar.className = "limit-progress"; bar.style.width = (total ? done / total * 100 : 0) + "%"; track.appendChild(bar); progress.append(summary, track);
-    updateReminderBox();
-    $("filters").querySelectorAll("button").forEach((b) => b.setAttribute("aria-pressed", String(b.dataset.f === currentFilter)));
-  };
-  $("todoForm").addEventListener("submit", (e) => {
-    e.preventDefault(); e.stopImmediatePropagation();
-    const text = $("task").value.trim(), dueDate = $("dueDate").value, msg = $("todoMsg");
-    if (!text) { msg.textContent = "Type a task first."; return; }
-    if (!dueDate || !isValidISODate(dueDate)) { msg.textContent = "Choose a valid due date."; return; }
-    const values = { text, dueDate, priority: $("taskPriority").value, category: $("taskCategory").value };
-    if (editingTask) { Object.assign(editingTask, values); editingTask = null; }
-    else todoTasks.push({ ...values, done: false });
-    sortTasksByDueDate(); write("tasks", todoTasks); $("todoForm").reset(); updateDateLimit(); $("todoSubmit").textContent = "Add task"; $("cancelTaskEdit").hidden = true; msg.textContent = ""; drawTodo();
-  }, true);
-  $("cancelTaskEdit").addEventListener("click", () => { editingTask = null; $("todoForm").reset(); updateDateLimit(); $("todoSubmit").textContent = "Add task"; $("cancelTaskEdit").hidden = true; $("todoMsg").textContent = ""; });
-
-  // Dark / light theme toggle. The selected theme is saved on this device.
-  const themeToggle = $("themeToggle");
-  const themeStorageKey = "budgetTodoTheme";
-
-  function getActiveTheme() {
-    const savedTheme = localStorage.getItem(themeStorageKey);
-    if (savedTheme === "light" || savedTheme === "dark") return savedTheme;
-    return window.matchMedia && window.matchMedia("(prefers-color-scheme: dark)").matches
-      ? "dark"
-      : "light";
-  }
-
-  function applyTheme(theme, saveChoice) {
-    document.documentElement.setAttribute("data-theme", theme);
-    if (saveChoice) {
-      try { localStorage.setItem(themeStorageKey, theme); } catch (error) {
-        console.warn("Could not save the selected theme.", error);
-      }
-    }
-
-    if (themeToggle) {
-      const nextTheme = theme === "dark" ? "light" : "dark";
-      themeToggle.textContent = theme === "dark" ? "☀️ Light mode" : "🌙 Dark mode";
-      themeToggle.setAttribute("aria-label", "Switch to " + nextTheme + " theme");
-      themeToggle.title = "Switch to " + nextTheme + " theme";
-    }
-
-    const themeColor = document.querySelector('meta[name="theme-color"]');
-    if (themeColor) themeColor.setAttribute("content", theme === "dark" ? "#0e1424" : "#eef1f6");
-  }
-
-  applyTheme(getActiveTheme(), false);
-  if (themeToggle) {
-    themeToggle.addEventListener("click", () => {
-      applyTheme(getActiveTheme() === "dark" ? "light" : "dark", true);
-    });
-  }
-
-  // Initial redraw after extending the original application.
-  drawBudget(); drawTodo();
-
-
-  // Initial redraw after extending the original application.
-  drawBudget();
-  drawTodo();
-})();
