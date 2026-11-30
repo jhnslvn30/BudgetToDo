@@ -6,7 +6,7 @@
       name="viewport"
       content="width=device-width, initial-scale=1, viewport-fit=cover"
     />
-    <title>Budget & To-Do</title>
+    <title>Budget &amp; To-Do</title>
     <link
       rel="icon"
       href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>💰</text></svg>"
@@ -26,14 +26,9 @@
     <div class="wrap">
       <header class="app-header">
         <h1>Budget &amp; To-Do</h1>
-        <p class="tagline">Track what you spend. Finish what you start.</p>
-        <button
-          type="button"
-          id="themeToggle"
-          class="theme-toggle"
-          aria-label="Switch to dark theme"
-          title="Switch theme"
-        >🌙 Dark mode</button>
+        <p class="tagline">“Track what you spend. Finish what you start.”</p>
+      </header>
+
       <div class="tabs" role="tablist">
         <button
           role="tab"
@@ -52,7 +47,32 @@
           To-do
         </button>
       </div>
-      </header>
+
+      <details class="panel testing-panel" id="testingPanel">
+        <summary>Testing mode · Date simulation</summary>
+        <div class="panel-body">
+          <p class="muted-note">
+            Temporarily change the date used by Budget-To-Do to test date-based
+            features. This does not change your device's actual date.
+          </p>
+          <label class="test-date-field">
+            Simulated date
+            <input id="simulatedDateInput" type="date" />
+          </label>
+          <div class="test-actions">
+            <button class="primary" id="enableDateSimulation" type="button">
+              Enable simulation
+            </button>
+            <button class="small-action" id="disableDateSimulation" type="button">
+              Use real date
+            </button>
+          </div>
+          <p class="msg" id="testingModeStatus" role="status" aria-live="polite">
+            Date simulation is off.
+          </p>
+        </div>
+      </details>
+
       <button
         id="reminderBox"
         class="reminder"
@@ -60,8 +80,9 @@
         onclick="showTab('todo')"
       ></button>
 
-      <!-- BUDGET -->
+      <!-- ============ BUDGET TAB ============ -->
       <section id="budget">
+        <!-- Balance, income, expenses -->
         <div class="summary">
           <div class="balance">
             <small>Balance</small><strong id="balance">₱0.00</strong>
@@ -75,132 +96,226 @@
           </div>
         </div>
 
-        <section class="card" aria-labelledby="expenseSummaryHeading">
-  <h2 id="expenseSummaryHeading">Expense Summary</h2>
+        <div class="budget-grid">
+          <!-- Main column: the things you use every day -->
+          <div class="budget-main">
+            <form class="card" id="budgetForm" aria-labelledby="entryHeading">
+              <h2 id="entryHeading">Add an entry</h2>
 
-  <div class="filters" id="expenseSummaryFilters">
-    <button type="button" data-summary-period="daily" aria-pressed="true">
-      Daily
-    </button>
-    <button type="button" data-summary-period="weekly" aria-pressed="false">
-      Weekly
-    </button>
-    <button type="button" data-summary-period="monthly" aria-pressed="false">
-      Monthly
-    </button>
-  </div>
+              <input
+                id="desc"
+                type="text"
+                placeholder="What was it for? (e.g. Groceries)"
+                maxlength="60"
+              />
 
-  <h2 id="expenseTotal">₱0.00</h2>
-</section>
+              <div class="entry-fields">
+                <input
+                  id="amount"
+                  type="number"
+                  placeholder="Amount (₱)"
+                  min="0"
+                  step="0.01"
+                  inputmode="decimal"
+                />
+                <select id="type" aria-label="Type">
+                  <option value="expense">Expense</option>
+                  <option value="income">Income</option>
+                </select>
+                <select id="category" aria-label="Category">
+                  <option>Food</option>
+                  <option>Transportation</option>
+                  <option>School</option>
+                  <option>Bills</option>
+                  <option>Shopping</option>
+                  <option>Health</option>
+                  <option>Entertainment</option>
+                  <option>Other</option>
+                </select>
+              </div>
 
-        <section class="card budget-limit-card" aria-labelledby="limitHeading">
-          <h2 id="limitHeading">Spending limits</h2>
-          <p class="muted-note">Set optional limits for each spending period.</p>
-          <form id="limitForm" class="limit-form">
-            <div class="limit-input-grid">
-              <label>Daily (₱)<input id="limit-day" type="number" min="0" step="0.01" placeholder="No limit"></label>
-              <label>Weekly (₱)<input id="limit-week" type="number" min="0" step="0.01" placeholder="No limit"></label>
-              <label>Monthly (₱)<input id="limit-month" type="number" min="0" step="0.01" placeholder="No limit"></label>
-              <label>Yearly (₱)<input id="limit-year" type="number" min="0" step="0.01" placeholder="No limit"></label>
-            </div>
-            <button class="primary" type="submit">Save spending limits</button>
-            <p class="msg" id="limitMsg" role="status"></p>
-          </form>
-          <div id="limitOverview" class="limit-overview"></div>
-          <details class="history-panel">
-            <summary>Spending limit history</summary>
-            <div id="limitHistoryList"></div>
-          </details>
-          <div id="spendingAlerts" aria-live="polite"></div>
-        </section>
+              <div class="form-actions">
+                <button class="primary" id="budgetSubmit" type="submit">
+                  Add entry
+                </button>
+                <button class="link" id="cancelEdit" type="button" hidden>
+                  Cancel edit
+                </button>
+              </div>
+              <p class="msg" id="budgetMsg" role="alert"></p>
+            </form>
 
-        <form class="card" id="budgetForm">
-          <input
-            id="desc"
-            type="text"
-            placeholder="What was it for? (e.g. Groceries)"
-            maxlength="60"
-          />
-          <div class="row">
-            <input
-              id="amount"
-              type="number"
-              placeholder="Amount (₱)"
-              min="0"
-              step="0.01"
-              inputmode="decimal"
-            />
-            <select id="type" aria-label="Type">
-              <option value="expense">Expense</option>
-              <option value="income">Income</option>
-            </select>
+            <section class="card summary-card" aria-labelledby="summaryHeading">
+              <h2 id="summaryHeading">Expense summary</h2>
+              <div class="filters" id="expenseSummaryFilters">
+                <button
+                  type="button"
+                  data-summary-period="daily"
+                  aria-pressed="true"
+                >
+                  Daily
+                </button>
+                <button
+                  type="button"
+                  data-summary-period="weekly"
+                  aria-pressed="false"
+                >
+                  Weekly
+                </button>
+                <button
+                  type="button"
+                  data-summary-period="monthly"
+                  aria-pressed="false"
+                >
+                  Monthly
+                </button>
+                <button
+                  type="button"
+                  data-summary-period="yearly"
+                  aria-pressed="false"
+                >
+                  Yearly
+                </button>
+              </div>
+              <p class="period-total"><strong id="expenseTotal">₱0.00</strong></p>
+            </section>
+
+            <section class="card entries-card" aria-labelledby="entriesHeading">
+              <div class="entries-heading">
+                <h2 id="entriesHeading">Entries</h2>
+                <span id="budgetCount" class="count"></span>
+              </div>
+
+              <div class="entries-tools">
+                <input
+                  id="entrySearch"
+                  type="search"
+                  placeholder="Search description or category..."
+                  aria-label="Search entries"
+                />
+                <select id="expensePeriod" aria-label="Filter by date">
+                  <option value="all">All dates</option>
+                  <option value="day">Today</option>
+                  <option value="week">This week</option>
+                  <option value="month">This month</option>
+                  <option value="year">This year</option>
+                </select>
+              </div>
+
+              <ul id="budgetList"></ul>
+
+              <div class="foot">
+                <button class="link" type="button" onclick="clearBudget()">
+                  Clear all entries
+                </button>
+              </div>
+            </section>
           </div>
-          <label class="feature-label">Income source (for income entries)
-            <select id="incomeSource">
-              <option>Allowance</option><option>Salary</option><option>Freelance</option>
-              <option>Business</option><option>Gift</option><option>Other</option>
-            </select>
-          </label>
-          <select id="category" aria-label="Expense category">
-            <option>Food</option><option>Transportation</option><option>School</option>
-            <option>Bills</option><option>Shopping</option><option>Health</option>
-            <option>Entertainment</option><option>Other</option>
-          </select>
-          <button class="primary" id="budgetSubmit" type="submit">Add entry</button>
-          <button class="link" id="cancelEdit" type="button" hidden>Cancel edit</button>
-          <p class="msg" id="budgetMsg" role="alert"></p>
-        </form>
 
-        <div class="entries-tools">
-          <input id="entrySearch" type="search" placeholder="Search description or category..." aria-label="Search entries">
+          <!-- Side column: limits, charts, reports, history -->
+          <aside class="budget-side">
+            <details class="panel" open>
+              <summary>Spending limits</summary>
+              <div class="panel-body">
+                <p class="muted-note">
+                  Set optional limits for each spending period.
+                </p>
+                <form id="limitForm" class="limit-form">
+                  <div class="limit-input-grid">
+                    <label
+                      >Daily (₱)<input
+                        id="limit-day"
+                        type="number"
+                        min="0"
+                        step="0.01"
+                        placeholder="No limit"
+                    /></label>
+                    <label
+                      >Weekly (₱)<input
+                        id="limit-week"
+                        type="number"
+                        min="0"
+                        step="0.01"
+                        placeholder="No limit"
+                    /></label>
+                    <label
+                      >Monthly (₱)<input
+                        id="limit-month"
+                        type="number"
+                        min="0"
+                        step="0.01"
+                        placeholder="No limit"
+                    /></label>
+                    <label
+                      >Yearly (₱)<input
+                        id="limit-year"
+                        type="number"
+                        min="0"
+                        step="0.01"
+                        placeholder="No limit"
+                    /></label>
+                  </div>
+                  <button class="primary" type="submit">
+                    Save spending limits
+                  </button>
+                  <p class="msg" id="limitMsg" role="status"></p>
+                </form>
+                <div id="limitOverview" class="limit-overview"></div>
+              </div>
+            </details>
+
+            <details class="panel analytics-panel" id="chartPanel" open>
+              <summary>Expense chart</summary>
+              <div class="panel-body">
+                <p class="muted-note">
+                  See how expenses are spread across categories.
+                </p>
+                <label class="report-month-label"
+                  >Month <input id="chartMonth" type="month"
+                /></label>
+                <canvas
+                  id="expenseChart"
+                  height="240"
+                  aria-label="Expense chart by category"
+                ></canvas>
+                <div id="chartLegend" class="chart-legend"></div>
+              </div>
+            </details>
+
+            <details class="panel report-panel" open>
+              <summary>Monthly report</summary>
+              <div class="panel-body">
+                <label class="report-month-label"
+                  >Month <input id="reportMonth" type="month"
+                /></label>
+                <div id="monthlyReport"></div>
+                <button class="primary" id="printReport" type="button">
+                  Print monthly report
+                </button>
+              </div>
+            </details>
+
+            <details class="panel history-panel">
+              <summary>
+                <span>Deleted history</span>
+                <span id="deletedCount" class="history-count">0</span>
+              </summary>
+              <div class="panel-body">
+                <p class="muted-note">
+                  Deleted entries are kept here. You can restore them or remove
+                  them for good.
+                </p>
+                <ul id="deletedList"></ul>
+                <button class="link" id="clearHistoryButton" type="button">
+                  Clear deleted history
+                </button>
+              </div>
+            </details>
+          </aside>
         </div>
-        <div class="entries-heading">
-          <h2>Entries</h2>
-          <label class="filter-control" for="expensePeriod">
-            Filter
-            <select id="expensePeriod">
-              <option value="all">All dates</option>
-              <option value="day">Today</option>
-              <option value="week">This week</option>
-              <option value="month">This month</option>
-              <option value="year">This year</option>
-            </select>
-          </label>
-        </div>
-        <div class="card"><ul id="budgetList"></ul></div>
-        <div class="foot">
-          <span id="budgetCount"></span
-          ><button class="link" onclick="clearBudget()">
-            Clear all entries
-          </button>
-        </div>
-
-        <section class="card analytics-panel">
-          <h2>Expense Charts</h2>
-          <p class="muted-note">See how expenses are distributed by category for the selected month.</p>
-          <label class="report-month-label">Chart month <input id="chartMonth" type="month"></label>
-          <canvas id="expenseChart" height="240" aria-label="Expense chart by category"></canvas>
-          <div id="chartLegend" class="chart-legend"></div>
-        </section>
-
-        <section class="card report-panel">
-          <h2>Monthly Financial Reports</h2>
-          <label class="report-month-label">Report month <input id="reportMonth" type="month"></label>
-          <div id="monthlyReport"></div>
-          <button class="primary" id="printReport" type="button">Print monthly report</button>
-        </section>
-
-        <details class="history-panel">
-          <summary>Deleted history <span id="deletedCount" class="history-count">0</span></summary>
-          <p class="muted-note">Deleted budget entries are kept here. You can restore them or permanently remove them.</p>
-          <div class="card"><ul id="deletedList"></ul></div>
-          <button class="link" id="clearHistoryButton" type="button">
-            Clear deleted history
-          </button>
-        </details>
       </section>
 
-      <!-- TODO -->
+      <!-- ============ TO-DO TAB ============ -->
       <section id="todo" hidden>
         <form class="card" id="todoForm">
           <input
@@ -214,32 +329,22 @@
               Due date
               <input id="dueDate" type="date" />
             </label>
-            <button class="primary" id="todoSubmit" type="submit">Add task</button>
+            <button class="primary" type="submit">Add task</button>
           </div>
-          <div class="row">
-            <select id="taskPriority" aria-label="Task priority"><option value="medium">Medium priority</option><option value="high">High priority</option><option value="low">Low priority</option></select>
-            <select id="taskCategory" aria-label="Task category"><option>School</option><option>Personal</option><option>Work</option><option>Health</option><option>Other</option></select>
-          </div>
-          <button class="link" id="cancelTaskEdit" type="button" hidden>Cancel edit</button>
           <p class="msg" id="todoMsg" role="alert"></p>
         </form>
 
-        <section class="card task-progress-card">
-          <h2>Task Progress</h2>
-          <div id="taskProgress"></div>
-        </section>
         <div class="filters" id="filters">
           <button aria-pressed="true" data-f="all">All</button>
           <button aria-pressed="false" data-f="active">To do</button>
           <button aria-pressed="false" data-f="done">Done</button>
-          <button aria-pressed="false" data-f="overdue">Overdue</button>
-          <button aria-pressed="false" data-f="upcoming">Upcoming</button>
         </div>
-        <div class="card"><h2>Overdue Tasks</h2><ul id="overdueTaskList"></ul></div>
-        <div class="card"><h2>Upcoming &amp; Other Tasks</h2><ul id="todoList"></ul></div>
+
+        <div class="card"><ul id="todoList"></ul></div>
+
         <div class="foot">
           <span id="todoCount"></span
-          ><button class="link" onclick="clearDone()">
+          ><button class="link" type="button" onclick="clearDone()">
             Remove finished tasks
           </button>
         </div>
