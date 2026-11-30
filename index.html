@@ -67,25 +67,21 @@
               Use real date
             </button>
           </div>
-          <p class="msg" id="testingModeStatus" role="status" aria-live="polite">
-            Date simulation is off.
-          </p>
-          <hr class="testing-divider" />
-          <h3 class="testing-subtitle">Preloaded student test data</h3>
-          <p class="muted-note">
-            Load 90 days of sample income, expenses, spending limits, tasks, and deleted entries.
-            Your current browser data is backed up first and can be restored later.
-          </p>
-          <div class="test-actions">
-            <button class="primary" id="loadTestData" type="button">
-              Load 90-day sample data
+          <div class="test-data-actions">
+            <button class="primary" id="loadSampleData" type="button">
+              Load 2-year sample data
             </button>
-            <button class="small-action" id="restoreOriginalData" type="button" disabled>
-              Restore my original data
+            <button class="small-action" id="resetSampleData" type="button">
+              Restore my previous data
             </button>
           </div>
-          <p class="msg" id="testDataStatus" role="status" aria-live="polite">
-            Sample data is not loaded.
+          <p class="muted-note">
+            Sample data covers December 1, 2024 to November 30, 2026. It includes two years
+            of student income, expenses, tasks, and deleted-entry examples. Your current
+            entries and limits are backed up before sample data is loaded.
+          </p>
+          <p class="msg" id="testingModeStatus" role="status" aria-live="polite">
+            Date simulation is off.
           </p>
         </div>
       </details>
