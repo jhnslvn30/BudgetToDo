@@ -48,9 +48,16 @@
         </button>
       </div>
 
-      <details class="panel testing-panel" id="testingPanel">
-        <summary>Testing mode · Date simulation</summary>
-        <div class="panel-body">
+      <details class="testing-panel" id="testingPanel">
+        <summary class="testing-launcher" aria-label="Open testing controls" title="Testing controls · Ctrl+Shift+T">
+          <span aria-hidden="true">◷</span>
+          <span class="visually-hidden">Open testing controls</span>
+        </summary>
+        <div class="panel-body testing-popover">
+          <div class="testing-popover-header">
+            <strong>Testing mode · Date simulation</strong>
+            <button class="small-action hide-testing-controls" id="hideTestingControls" type="button" title="Hide testing controls (Ctrl+Shift+T)">Hide</button>
+          </div>
           <p class="muted-note">
             Temporarily change the date used by Budget-To-Do to test date-based
             features. This does not change your device's actual date.
