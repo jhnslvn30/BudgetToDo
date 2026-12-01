@@ -1449,6 +1449,40 @@ function restoreOriginalDataBackup() {
 getElement("loadSampleData").addEventListener("click", loadPreloadedSampleData);
 getElement("resetSampleData").addEventListener("click", restoreOriginalDataBackup);
 
+// Hide the floating testing launcher for clean screenshots. It can be shown
+// again at any time with Ctrl+Shift+T (or Cmd+Shift+T on a Mac).
+const testingPanel = getElement("testingPanel");
+const TESTING_LAUNCHER_HIDDEN_KEY = "budgetTodoTestingLauncherHidden";
+
+function setTestingLauncherHidden(hidden) {
+  testingPanel.classList.toggle("launcher-hidden", hidden);
+  if (hidden) testingPanel.open = false;
+  try {
+    localStorage.setItem(TESTING_LAUNCHER_HIDDEN_KEY, hidden ? "true" : "false");
+  } catch (error) {
+    // The launcher visibility still changes for the current page session.
+  }
+}
+
+getElement("hideTestingControls").addEventListener("click", () => {
+  setTestingLauncherHidden(true);
+});
+
+try {
+  setTestingLauncherHidden(
+    localStorage.getItem(TESTING_LAUNCHER_HIDDEN_KEY) === "true"
+  );
+} catch (error) {
+  // Keep the launcher visible if browser storage is unavailable.
+}
+
+document.addEventListener("keydown", (event) => {
+  if (event.ctrlKey && event.shiftKey && event.key.toLowerCase() === "t") {
+    event.preventDefault();
+    setTestingLauncherHidden(!testingPanel.classList.contains("launcher-hidden"));
+  }
+});
+
 function refreshForDateChange() {
   const selectedMonth = getTodayString().slice(0, 7);
   getElement("chartMonth").value = selectedMonth;
