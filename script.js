@@ -1449,37 +1449,36 @@ function restoreOriginalDataBackup() {
 getElement("loadSampleData").addEventListener("click", loadPreloadedSampleData);
 getElement("resetSampleData").addEventListener("click", restoreOriginalDataBackup);
 
-// Hide the floating testing launcher for clean screenshots. It can be shown
-// again at any time with Ctrl+Shift+T (or Cmd+Shift+T on a Mac).
+// Screenshot-friendly testing controls.
+// Hide removes both the popover and its circular launcher for this page view.
+// Refreshing the page brings the launcher back, which also makes it recoverable
+// on touch-only devices that do not have a Ctrl+Shift+T keyboard shortcut.
 const testingPanel = getElement("testingPanel");
-const TESTING_LAUNCHER_HIDDEN_KEY = "budgetTodoTestingLauncherHidden";
 
-function setTestingLauncherHidden(hidden) {
-  testingPanel.classList.toggle("launcher-hidden", hidden);
-  if (hidden) testingPanel.open = false;
-  try {
-    localStorage.setItem(TESTING_LAUNCHER_HIDDEN_KEY, hidden ? "true" : "false");
-  } catch (error) {
-    // The launcher visibility still changes for the current page session.
+function hideTestingControls(event) {
+  if (event) {
+    event.preventDefault();
+    event.stopPropagation();
   }
+  if (!testingPanel) return;
+  testingPanel.open = false;
+  testingPanel.hidden = true;
+  testingPanel.setAttribute("aria-hidden", "true");
 }
 
-getElement("hideTestingControls").addEventListener("click", () => {
-  setTestingLauncherHidden(true);
-});
-
-try {
-  setTestingLauncherHidden(
-    localStorage.getItem(TESTING_LAUNCHER_HIDDEN_KEY) === "true"
-  );
-} catch (error) {
-  // Keep the launcher visible if browser storage is unavailable.
+function showTestingControls() {
+  if (!testingPanel) return;
+  testingPanel.hidden = false;
+  testingPanel.removeAttribute("aria-hidden");
+  testingPanel.style.removeProperty("display");
 }
 
+// Keep the keyboard shortcut as an additional way to toggle visibility.
 document.addEventListener("keydown", (event) => {
   if (event.ctrlKey && event.shiftKey && event.key.toLowerCase() === "t") {
     event.preventDefault();
-    setTestingLauncherHidden(!testingPanel.classList.contains("launcher-hidden"));
+    if (testingPanel.hidden) showTestingControls();
+    else hideTestingControls(event);
   }
 });
 
