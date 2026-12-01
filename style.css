@@ -1048,7 +1048,8 @@ li.soon small {
 }
 .testing-popover-header strong { font-size: 0.98rem; }
 .hide-testing-controls { flex: 0 0 auto; min-width: auto; }
-.testing-panel.launcher-hidden { display: none !important; }
+.testing-panel.launcher-hidden,
+.testing-panel[hidden] { display: none !important; }
 .visually-hidden {
   position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px;
   overflow: hidden; clip: rect(0, 0, 0, 0); white-space: nowrap; border: 0;
